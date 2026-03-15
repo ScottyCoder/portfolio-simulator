@@ -536,6 +536,49 @@
   .tag.warn { background: rgba(200,169,110,0.12); color: var(--accent); border: 1px solid rgba(200,169,110,0.2); }
   .tag.danger { background: rgba(224,120,120,0.12); color: var(--red); border: 1px solid rgba(224,120,120,0.2); }
 
+  /* Regular contributions */
+  .contrib-headers {
+    display: grid;
+    grid-template-columns: 90px 60px 60px 60px 1fr 26px;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .contrib-headers span {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dimmer);
+    padding-left: 2px;
+  }
+
+  .contrib-item {
+    display: grid;
+    grid-template-columns: 90px 60px 60px 60px 1fr auto;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+  }
+
+  .contrib-item input,
+  .contrib-item select {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 6px 8px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+
+  .contrib-item input:focus,
+  .contrib-item select:focus { border-color: var(--accent2); }
+
+  .contrib-item select { cursor: pointer; }
+
   /* Scrollbar */
   ::-webkit-scrollbar { width: 4px; height: 4px; }
   ::-webkit-scrollbar-track { background: var(--bg); }
@@ -649,9 +692,9 @@
   <header>
     <div class="header-left">
       <h1>Portfolio<br><span>Longevity</span> Simulator</h1>
-      <p>// UK retirement projection tool — nominal & real values</p>
+      <p>// retirement projection tool — nominal & real values</p>
     </div>
-    <div class="header-badge" id="header-badge">AGE 37 → 87 (50y)</div>
+    <div class="header-badge" id="header-badge">AGE 30 → 87 (57y)</div>
   </header>
 
   <div class="layout">
@@ -682,15 +725,15 @@
                 <option value="kr">kr SEK</option>
                 <option value="R">R ZAR</option>
               </select>
-              <input type="number" id="startBalance" value="250000" min="0" step="1000" style="flex:1">
+              <input type="number" id="startBalance" value="10000" min="0" step="1000" style="flex:1">
             </div>
           </div>
 
           <div class="field">
             <label>Your Current Age</label>
             <div class="range-row">
-              <input type="range" id="currentAge" min="1" max="65" value="37">
-              <span class="range-val" id="currentAgeVal">37</span>
+              <input type="range" id="currentAge" min="1" max="65" value="30">
+              <span class="range-val" id="currentAgeVal">30</span>
             </div>
           </div>
 
@@ -725,9 +768,10 @@
           <table class="assets-table">
             <thead>
               <tr>
-                <th>Asset</th>
+                <th>Asset Name</th>
                 <th>Alloc %</th>
                 <th>Return %</th>
+                <th style="width:26px"></th>
               </tr>
             </thead>
             <tbody id="assetTableBody">
@@ -738,6 +782,7 @@
             <span>Total Allocation</span>
             <span id="allocTotalVal">100%</span>
           </div>
+          <button class="btn-add" id="btnAddAsset" style="margin-top:10px;width:100%">+ Add Asset</button>
           <div class="note" style="margin-top:6px">Returns are average annual, dividends/interest reinvested</div>
         </div>
       </div>
@@ -784,6 +829,28 @@
           <div class="injection-list" id="injectionList"></div>
           <button class="btn-add" id="btnAddInjection">+ Add Cash Injection</button>
           <div class="note" style="margin-top:8px">E.g. inheritance, property sale, part-time work bonus</div>
+        </div>
+      </div>
+
+
+      <!-- Regular Contributions -->
+      <div class="panel" style="margin-top:16px">
+        <div class="panel-header">
+          <div class="panel-header-icon" style="background:var(--accent2)"></div>
+          <h2>Regular Contributions</h2>
+        </div>
+        <div class="panel-body">
+          <div class="contrib-headers">
+            <span>Amount</span>
+            <span>Freq</span>
+            <span>From yr</span>
+            <span>To yr</span>
+            <span>Note</span>
+            <span style="width:26px"></span>
+          </div>
+          <div class="contrib-list" id="contribList"></div>
+          <button class="btn-add" id="btnAddContrib">+ Add Contribution Period</button>
+          <div class="note" style="margin-top:8px">E.g. monthly salary savings, annual pension top-up</div>
         </div>
       </div>
 
@@ -880,7 +947,7 @@
 
 <script>
 // ─── Asset defaults ───────────────────────────────────────────────────────────
-const ASSETS = [
+let ASSETS = [
   { name: 'Stocks & Shares',  color: '#7eb5e0', alloc: 40, ret: 7.0 },
   { name: 'Cryptocurrency',   color: '#a07ee0', alloc: 10, ret: 12.0 },
   { name: 'Gold',             color: '#c8a96e', alloc: 10, ret: 4.0 },
@@ -893,6 +960,7 @@ const DD_LABELS = ['Scenario A', 'Scenario B', 'Scenario C'];
 const DD_DEFAULTS = [15000, 25000, 40000];
 
 let injections = [];
+let contributions = [];
 let chart = null;
 let inflationAdjustDrawdowns = true;
 let currencySymbol = '£';
@@ -905,21 +973,43 @@ function buildAssetTable() {
   ASSETS.forEach((a, i) => {
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td class="asset-name">
-        <span class="asset-dot" style="background:${a.color}"></span>${a.name}
-      </td>
+      <td><input type="text" class="name-input" data-i="${i}" maxlength="40" value="${a.name}"
+        style="width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'DM Mono',monospace;font-size:12px;padding:5px 7px;outline:none"></td>
       <td><input type="number" class="alloc-input" data-i="${i}" min="0" max="100" step="1" value="${a.alloc}"></td>
       <td><input type="number" class="ret-input" data-i="${i}" min="-20" max="50" step="0.1" value="${a.ret}"></td>
+      <td style="padding:4px 4px">
+        <button class="btn-remove asset-remove" data-i="${i}" title="Remove asset">×</button>
+      </td>
     `;
     tbody.appendChild(tr);
+
+
   });
 
+  tbody.querySelectorAll('.name-input').forEach(el => {
+    el.addEventListener('input', () => { ASSETS[el.dataset.i].name = el.value; saveState(); recalc(); });
+  });
   tbody.querySelectorAll('.alloc-input').forEach(el => {
     el.addEventListener('input', () => { ASSETS[el.dataset.i].alloc = +el.value; updateAllocTotal(); saveState(); recalc(); });
   });
   tbody.querySelectorAll('.ret-input').forEach(el => {
     el.addEventListener('input', () => { ASSETS[el.dataset.i].ret = +el.value; saveState(); recalc(); });
   });
+  tbody.querySelectorAll('.asset-remove').forEach(el => {
+    el.addEventListener('click', () => {
+      const idx = +el.dataset.i;
+      if (ASSETS.length <= 1) return; // keep at least one
+      ASSETS.splice(idx, 1);
+      buildAssetTable(); updateAllocTotal(); saveState(); recalc();
+    });
+  });
+}
+
+// Palette of colours to auto-assign to new assets
+const ASSET_COLORS = ['#e07ea0','#7ee0c8','#e0b87e','#7ea0e0','#c8e07e','#e07e7e','#7eb5e0','#a07ee0','#5acea0','#c8a96e'];
+function nextAssetColor() {
+  const used = ASSETS.map(a => a.color);
+  return ASSET_COLORS.find(c => !used.includes(c)) || ASSET_COLORS[ASSETS.length % ASSET_COLORS.length];
 }
 
 function updateAllocTotal() {
@@ -932,25 +1022,41 @@ function updateAllocTotal() {
 
 // ─── Build drawdown rows ──────────────────────────────────────────────────────
 const ddState = [
-  { enabled: true, val: DD_DEFAULTS[0] },
-  { enabled: true, val: DD_DEFAULTS[1] },
-  { enabled: true, val: DD_DEFAULTS[2] },
+  { enabled: true, val: DD_DEFAULTS[0], startAge: 65 },
+  { enabled: true, val: DD_DEFAULTS[1], startAge: 65 },
+  { enabled: true, val: DD_DEFAULTS[2], startAge: 65 },
 ];
 
 function buildDrawdownRows() {
   const container = document.getElementById('drawdownRows');
   container.innerHTML = '';
+
+  // Column header row
+  const hdr = document.createElement('div');
+  hdr.style.cssText = 'display:grid;grid-template-columns:14px 1fr 110px auto;gap:8px;margin-bottom:6px;align-items:center';
+  hdr.innerHTML = `
+    <span></span>
+    <span style="font-family:'DM Mono',monospace;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dimmer)">Annual amount</span>
+    <span style="font-family:'DM Mono',monospace;font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-dimmer);line-height:1.3">Start at age<br><span style="font-size:10px;letter-spacing:0.5px;text-transform:none;color:var(--text-dimmer);opacity:0.6">retirement age</span></span>
+    <span></span>
+  `;
+  container.appendChild(hdr);
+
   ddState.forEach((dd, i) => {
     const row = document.createElement('div');
     row.className = 'drawdown-row';
+    row.style.cssText = 'display:grid;grid-template-columns:14px 1fr 110px auto;gap:8px;align-items:center;margin-bottom:6px';
     row.innerHTML = `
-      <div class="dd-color dd${i+1}" style="background:${DD_COLORS[i]}"></div>
-      <input type="number" class="field" style="margin:0;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'DM Mono',monospace;font-size:15px;padding:8px 10px;outline:none;width:100%;"
+      <div class="dd-color dd${i+1}" style="background:${DD_COLORS[i]};width:14px;height:3px"></div>
+      <input type="number" style="background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'DM Mono',monospace;font-size:15px;padding:8px 10px;outline:none;width:100%;transition:border-color 0.2s"
         value="${dd.val}" min="0" step="500" id="dd${i}">
+      <input type="number" style="background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'DM Mono',monospace;font-size:13px;padding:7px 8px;outline:none;width:100%;transition:border-color 0.2s"
+        placeholder="e.g. 65" min="1" max="120" step="1" value="${dd.startAge}" id="ddstart${i}">
       <button class="dd-toggle ${dd.enabled ? 'active' : ''}" id="ddtog${i}">${dd.enabled ? 'ON' : 'OFF'}</button>
     `;
     container.appendChild(row);
     document.getElementById(`dd${i}`).addEventListener('input', e => { ddState[i].val = +e.target.value; saveState(); recalc(); });
+    document.getElementById(`ddstart${i}`).addEventListener('input', e => { ddState[i].startAge = +e.target.value; saveState(); recalc(); });
     document.getElementById(`ddtog${i}`).addEventListener('click', () => {
       ddState[i].enabled = !ddState[i].enabled;
       document.getElementById(`ddtog${i}`).textContent = ddState[i].enabled ? 'ON' : 'OFF';
@@ -989,8 +1095,53 @@ function renderInjections() {
 
 document.getElementById('btnAddInjection').addEventListener('click', () => { addInjection(); saveState(); });
 
+// ─── Regular Contributions ────────────────────────────────────────────────────
+function addContribution(amt = '', freq = 'monthly', fromYr = '', toYr = '', note = '') {
+  contributions.push({ amt, freq, fromYr, toYr, note });
+  renderContributions();
+}
+
+function renderContributions() {
+  const list = document.getElementById('contribList');
+  list.innerHTML = '';
+  contributions.forEach((c, i) => {
+    const row = document.createElement('div');
+    row.className = 'contrib-item';
+    row.innerHTML = `
+      <input type="number" placeholder="Amount" min="0" step="100" value="${c.amt}">
+      <select>
+        <option value="monthly" ${c.freq === 'monthly' ? 'selected' : ''}>Monthly</option>
+        <option value="yearly"  ${c.freq === 'yearly'  ? 'selected' : ''}>Yearly</option>
+      </select>
+      <input type="number" placeholder="Yr" min="0" step="1" value="${c.fromYr}">
+      <input type="number" placeholder="Yr" min="0" step="1" value="${c.toYr}">
+      <input type="text" placeholder="e.g. Salary savings" maxlength="80" value="${c.note || ''}">
+      <button class="btn-remove" title="Remove">×</button>
+    `;
+    const inputs = row.querySelectorAll('input');
+    const sel    = row.querySelector('select');
+    inputs[0].addEventListener('input', e => { contributions[i].amt    = +e.target.value; saveState(); recalc(); });
+    sel.addEventListener('change',      e => { contributions[i].freq   =  e.target.value; saveState(); recalc(); });
+    inputs[1].addEventListener('input', e => { contributions[i].fromYr = +e.target.value; saveState(); recalc(); });
+    inputs[2].addEventListener('input', e => { contributions[i].toYr   = +e.target.value; saveState(); recalc(); });
+    inputs[3].addEventListener('input', e => { contributions[i].note   =  e.target.value; saveState(); });
+    row.querySelector('.btn-remove').addEventListener('click', () => { contributions.splice(i, 1); renderContributions(); saveState(); recalc(); });
+    list.appendChild(row);
+  });
+}
+
+document.getElementById('btnAddContrib').addEventListener('click', () => { addContribution(); saveState(); });
+
+// ─── Add Asset ────────────────────────────────────────────────────────────────
+document.getElementById('btnAddAsset').addEventListener('click', () => {
+  ASSETS.push({ name: 'New Asset', color: nextAssetColor(), alloc: 0, ret: 5.0 });
+  buildAssetTable(); updateAllocTotal(); saveState(); recalc();
+});
+
+
+
 // ─── Core simulation ──────────────────────────────────────────────────────────
-function simulate(startBal, years, blendedReturn, inflation, annualDrawTodayMoney, injs, adjustForInflation) {
+function simulate(startBal, years, blendedReturn, inflation, annualDrawTodayMoney, injs, adjustForInflation, contribs, drawStartAge, currentAge) {
   const data = [];
   let bal = startBal;
 
@@ -998,6 +1149,17 @@ function simulate(startBal, years, blendedReturn, inflation, annualDrawTodayMone
   const injMap = {};
   injs.forEach(inj => {
     if (inj.yr > 0 && inj.amt > 0) injMap[inj.yr] = (injMap[inj.yr] || 0) + inj.amt;
+  });
+
+  // Build regular contribution map (annual totals per year-index)
+  const contribMap = {};
+  (contribs || []).forEach(c => {
+    const annualAmt = c.freq === 'monthly' ? (+c.amt || 0) * 12 : (+c.amt || 0);
+    const from = Math.max(0, +c.fromYr || 0);
+    const to   = Math.min(years, +c.toYr > 0 ? +c.toYr : years);
+    for (let y = from; y <= to; y++) {
+      contribMap[y] = (contribMap[y] || 0) + annualAmt;
+    }
   });
 
   for (let y = 0; y <= years; y++) {
@@ -1009,13 +1171,19 @@ function simulate(startBal, years, blendedReturn, inflation, annualDrawTodayMone
     }
     // Grow
     bal = bal * (1 + blendedReturn / 100);
+    // Regular contributions
+    if (contribMap[y + 1]) bal += contribMap[y + 1];
     // Inject
     if (injMap[y + 1]) bal += injMap[y + 1];
-    // Withdraw (optionally inflation-adjusted drawdown)
-    const inflatedDraw = adjustForInflation
-      ? annualDrawTodayMoney * Math.pow(1 + inflation / 100, y)
-      : annualDrawTodayMoney;
-    bal = Math.max(0, bal - inflatedDraw);
+    // Withdraw (optionally inflation-adjusted drawdown, only after drawStartAge)
+    const drawStartYr = drawStartAge > 0 ? Math.max(0, drawStartAge - (currentAge || 0)) : 0;
+    if (y >= drawStartYr) {
+      const yearsDrawing = y - drawStartYr;
+      const inflatedDraw = adjustForInflation
+        ? annualDrawTodayMoney * Math.pow(1 + inflation / 100, yearsDrawing)
+        : annualDrawTodayMoney;
+      bal = Math.max(0, bal - inflatedDraw);
+    }
   }
 
   return data;
@@ -1025,7 +1193,7 @@ function simulate(startBal, years, blendedReturn, inflation, annualDrawTodayMone
 function recalc() {
   const startBal   = +document.getElementById('startBalance').value || 0;
   const inflation  = +document.getElementById('inflation').value || 0;
-  const currentAge = +document.getElementById('currentAge').value || 37;
+  const currentAge = +document.getElementById('currentAge').value || 30;
   const endAge     = Math.max(currentAge + 1, +document.getElementById('endAge').value || 87);
   const projYears  = endAge - currentAge;
 
@@ -1041,15 +1209,15 @@ function recalc() {
   }
 
   // Growth-only (no drawdown) baseline
-  const growthOnly = simulate(startBal, projYears, blendedReturn, inflation, 0, injections, false);
+  const growthOnly = simulate(startBal, projYears, blendedReturn, inflation, 0, injections, false, contributions);
 
   // Scenarios
   const scenarios = ddState.map((dd, i) => ({
     enabled: dd.enabled,
     draw: dd.val,
-    data: dd.enabled ? simulate(startBal, projYears, blendedReturn, inflation, dd.val, injections, inflationAdjustDrawdowns) : null,
+    data: dd.enabled ? simulate(startBal, projYears, blendedReturn, inflation, dd.val, injections, inflationAdjustDrawdowns, contributions, dd.startAge, currentAge) : null,
     color: DD_COLORS[i],
-    label: `${DD_LABELS[i]}: ${C()}${dd.val.toLocaleString()}/yr`,
+    label: `${DD_LABELS[i]}: ${C()}${dd.val.toLocaleString()}/yr${dd.startAge > 0 ? ' (from age '+dd.startAge+')' : ''}`,
   }));
 
   // Stats
@@ -1228,11 +1396,12 @@ function saveState() {
     currentAge:   document.getElementById('currentAge').value,
     endAge:       document.getElementById('endAge').value,
     inflation:    document.getElementById('inflation').value,
-    assets:       ASSETS.map(a => ({ alloc: a.alloc, ret: a.ret })),
-    ddState:      ddState.map(d => ({ val: d.val, enabled: d.enabled })),
+    assets:       ASSETS.map(a => ({ name: a.name, color: a.color, alloc: a.alloc, ret: a.ret })),
+    ddState:      ddState.map(d => ({ val: d.val, enabled: d.enabled, startAge: d.startAge || 65 })),
     injections:   injections.map(i => ({ yr: i.yr, amt: i.amt, note: i.note || '' })),
     inflationAdjustDrawdowns,
     currencySymbol,
+    contributions: contributions.map(c => ({ amt: c.amt, freq: c.freq, fromYr: c.fromYr, toYr: c.toYr, note: c.note || '' })),
   };
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
 }
@@ -1248,17 +1417,22 @@ function loadState() {
   if (state.endAge       !== undefined) { document.getElementById('endAge').value      = state.endAge;       document.getElementById('endAgeVal').textContent      = state.endAge; }
   if (state.inflation    !== undefined) { document.getElementById('inflation').value   = state.inflation;    document.getElementById('inflationVal').textContent   = state.inflation + '%'; }
 
-  // Assets
-  if (Array.isArray(state.assets)) {
-    state.assets.forEach((a, i) => {
-      if (ASSETS[i]) { ASSETS[i].alloc = a.alloc; ASSETS[i].ret = a.ret; }
-    });
+  // Assets — full replace if names/colors saved
+  if (Array.isArray(state.assets) && state.assets.length > 0) {
+    if (state.assets[0].name !== undefined) {
+      // New format: full asset objects
+      ASSETS.length = 0;
+      state.assets.forEach(a => ASSETS.push({ name: a.name, color: a.color, alloc: a.alloc, ret: a.ret }));
+    } else {
+      // Legacy format: alloc/ret only
+      state.assets.forEach((a, i) => { if (ASSETS[i]) { ASSETS[i].alloc = a.alloc; ASSETS[i].ret = a.ret; } });
+    }
   }
 
   // Drawdown state (must be set before buildDrawdownRows)
   if (Array.isArray(state.ddState)) {
     state.ddState.forEach((d, i) => {
-      if (ddState[i]) { ddState[i].val = d.val; ddState[i].enabled = d.enabled; }
+      if (ddState[i]) { ddState[i].val = d.val; ddState[i].enabled = d.enabled; ddState[i].startAge = d.startAge || 65; }
     });
   }
 
@@ -1280,6 +1454,11 @@ function loadState() {
   // Injections
   if (Array.isArray(state.injections)) {
     injections = state.injections.map(i => ({ yr: i.yr, amt: i.amt, note: i.note || '' }));
+  }
+
+  // Regular contributions
+  if (Array.isArray(state.contributions)) {
+    contributions = state.contributions.map(c => ({ amt: c.amt, freq: c.freq || 'monthly', fromYr: c.fromYr, toYr: c.toYr, note: c.note || '' }));
   }
 
   return true;
@@ -1322,7 +1501,7 @@ document.getElementById('endAge').addEventListener('input', e => {
 });
 
 function syncEndAge() {
-  const age    = +document.getElementById('currentAge').value || 37;
+  const age    = +document.getElementById('currentAge').value || 30;
   const endAge = +document.getElementById('endAge').value || 87;
   // Clamp endAge so it's always > currentAge
   const clampedEnd = Math.max(age + 1, endAge);
@@ -1350,7 +1529,8 @@ syncEndAge();        // set projYearsNote and header badge from loaded values
 if (!hadSaved) {
   addInjection(15, 30000, 'Example: inheritance'); // first-run example only
 } else {
-  renderInjections(); // restore saved injections
+  renderInjections();    // restore saved injections
+  renderContributions(); // restore saved contributions
 }
 
 recalc();
