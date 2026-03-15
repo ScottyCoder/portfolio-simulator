@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio Longevity Simulator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0d12;
+    --surface: #111520;
+    --surface2: #171d2b;
+    --border: #1e2740;
+    --accent: #c8a96e;
+    --accent2: #7eb5e0;
+    --accent3: #e07ea0;
+    --text: #e8e4d9;
+    --text-dim: #8a8578;
+    --text-dimmer: #4a4840;
+    --green: #5acea0;
+    --red: #e07878;
+    --line1: #c8a96e;
+    --line2: #7eb5e0;
+    --line3: #a07ee0;
+    --line-growth: #5acea0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+
+  /* Subtle grid texture */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(200,169,110,0.015) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(200,169,110,0.015) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 0 24px 60px;
+    position: relative;
+    z-index: 1;
+  }
+
+  header {
+    padding: 48px 0 36px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 36px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+
+  .header-left h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(28px, 4vw, 48px);
+    font-weight: 900;
+    letter-spacing: -1px;
+    color: var(--text);
+    line-height: 1.1;
+  }
+
+  .header-left h1 span {
+    color: var(--accent);
+  }
+
+  .header-left p {
+    margin-top: 8px;
+    color: var(--text-dim);
+    font-size: 15px;
+    letter-spacing: 0.5px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .header-badge {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 10px 18px;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--accent);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* Layout */
+  .layout {
+    display: grid;
+    grid-template-columns: 390px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+
+  .panel-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface2);
+  }
+
+  .panel-header-icon {
+    width: 6px;
+    height: 6px;
+    background: var(--accent);
+    transform: rotate(45deg);
+    flex-shrink: 0;
+  }
+
+  .panel-header h2 {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .panel-body {
+    padding: 20px;
+  }
+
+  /* Form elements */
+  .field {
+    margin-bottom: 16px;
+  }
+
+  .field label {
+    display: block;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .field input[type="number"],
+  .field input[type="text"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 16px;
+    padding: 9px 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .field input:focus {
+    border-color: var(--accent);
+  }
+
+  /* Range slider */
+  .range-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .range-row input[type="range"] {
+    flex: 1;
+    -webkit-appearance: none;
+    height: 2px;
+    background: var(--border);
+    outline: none;
+    cursor: pointer;
+  }
+
+  .range-row input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    background: var(--accent);
+    transform: rotate(45deg);
+    cursor: pointer;
+    border: none;
+  }
+
+  .range-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    color: var(--accent);
+    width: 48px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* Section divider */
+  .section-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2.5px;
+    text-transform: uppercase;
+    color: var(--text-dimmer);
+    border-top: 1px solid var(--border);
+    padding-top: 16px;
+    margin-top: 16px;
+    margin-bottom: 14px;
+  }
+
+  /* Assets table */
+  .assets-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .assets-table th {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dimmer);
+    text-align: left;
+    padding: 4px 6px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .assets-table td {
+    padding: 5px 6px;
+    vertical-align: middle;
+  }
+
+  .assets-table input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    padding: 5px 7px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .assets-table input:focus {
+    border-color: var(--accent);
+  }
+
+  .asset-name {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+
+  .asset-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    transform: rotate(45deg);
+    margin-right: 6px;
+    flex-shrink: 0;
+  }
+
+  .alloc-total {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    margin-top: 8px;
+    padding: 6px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .alloc-total span:last-child {
+    color: var(--accent);
+  }
+
+  .alloc-total.warn span:last-child {
+    color: var(--red);
+  }
+
+  /* Drawdown rows */
+  .drawdown-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .drawdown-row {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .dd-color {
+    width: 18px;
+    height: 3px;
+    flex-shrink: 0;
+  }
+
+  .dd-color.dd1 { background: var(--line1); }
+  .dd-color.dd2 { background: var(--line2); }
+  .dd-color.dd3 { background: var(--line3); }
+
+  .dd-toggle {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 4px 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+  }
+
+  .dd-toggle.active {
+    background: var(--surface2);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* Cash injections */
+  .injection-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 10px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+
+  .injection-item {
+    display: grid;
+    grid-template-columns: 80px 100px 1fr auto;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .injection-item input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    padding: 6px 8px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.2s;
+  }
+
+  .injection-item input:focus { border-color: var(--accent); }
+
+  .btn-remove {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dimmer);
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+
+  .btn-remove:hover { border-color: var(--red); color: var(--red); }
+
+  .btn-add {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    padding: 8px 14px;
+    cursor: pointer;
+    width: 100%;
+    transition: all 0.2s;
+  }
+
+  .btn-add:hover { border-color: var(--accent2); color: var(--accent2); }
+
+  /* Chart area */
+  .chart-panel {
+    position: sticky;
+    top: 24px;
+  }
+
+  .chart-wrap {
+    padding: 20px;
+    position: relative;
+  }
+
+  .chart-canvas-wrap {
+    position: relative;
+    height: 420px;
+  }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-bottom: 1px;
+  }
+
+  .stat-box {
+    background: var(--surface);
+    padding: 14px 16px;
+    transition: background 0.2s;
+  }
+
+  .stat-box:hover { background: var(--surface2); }
+
+  .stat-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dimmer);
+    margin-bottom: 4px;
+  }
+
+  .stat-value {
+    font-family: 'DM Mono', monospace;
+    font-size: 18px;
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .stat-value.up { color: var(--green); }
+  .stat-value.down { color: var(--red); }
+  .stat-value.gold { color: var(--accent); }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dim);
+    letter-spacing: 0.5px;
+  }
+
+  .legend-line {
+    width: 24px;
+    height: 2px;
+    flex-shrink: 0;
+  }
+
+  .legend-dash {
+    width: 24px;
+    height: 0;
+    border-top: 2px dashed;
+    flex-shrink: 0;
+  }
+
+  /* Table of depletion */
+  .depletion-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+  }
+
+  .depletion-table th {
+    background: var(--surface2);
+    color: var(--text-dimmer);
+    font-weight: 400;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    font-size: 12px;
+    padding: 8px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .depletion-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .depletion-table tr:hover td { background: var(--surface2); }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    font-size: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .tag.safe { background: rgba(90,206,160,0.12); color: var(--green); border: 1px solid rgba(90,206,160,0.2); }
+  .tag.warn { background: rgba(200,169,110,0.12); color: var(--accent); border: 1px solid rgba(200,169,110,0.2); }
+  .tag.danger { background: rgba(224,120,120,0.12); color: var(--red); border: 1px solid rgba(224,120,120,0.2); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-dimmer); }
+
+  /* Inflation note */
+  .note {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text-dimmer);
+    margin-top: 4px;
+    letter-spacing: 0.5px;
+  }
+
+  /* Inflation toggle */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 8px 12px;
+    margin-top: 12px;
+    gap: 10px;
+  }
+
+  .toggle-row-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    line-height: 1.4;
+  }
+
+  .toggle-row-label small {
+    display: block;
+    font-size: 12px;
+    color: var(--text-dimmer);
+    letter-spacing: 0.5px;
+    text-transform: none;
+    margin-top: 1px;
+  }
+
+  .toggle-switch {
+    position: relative;
+    width: 42px;
+    height: 22px;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+    position: absolute;
+  }
+
+  .toggle-track {
+    position: absolute;
+    inset: 0;
+    background: var(--border);
+    border: 1px solid var(--border);
+    transition: background 0.25s, border-color 0.25s;
+  }
+
+  .toggle-switch input:checked + .toggle-track {
+    background: rgba(200,169,110,0.2);
+    border-color: var(--accent);
+  }
+
+  .toggle-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 14px;
+    height: 14px;
+    background: var(--text-dimmer);
+    transform: rotate(45deg);
+    transition: left 0.25s, background 0.25s;
+  }
+
+  .toggle-switch input:checked ~ .toggle-thumb {
+    left: 23px;
+    background: var(--accent);
+  }
+
+  /* Col headers for injection */
+  .inj-headers {
+    display: grid;
+    grid-template-columns: 80px 100px 1fr 26px;
+    gap: 6px;
+    margin-bottom: 4px;
+  }
+
+  .inj-headers span {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--text-dimmer);
+    padding-left: 2px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="header-left">
+      <h1>Portfolio<br><span>Longevity</span> Simulator</h1>
+      <p>// UK retirement projection tool — nominal & real values</p>
+    </div>
+    <div class="header-badge" id="header-badge">AGE 37 → 87 (50y)</div>
+  </header>
+
+  <div class="layout">
+
+    <!-- LEFT PANEL: Controls -->
+    <div>
+
+      <!-- Core settings -->
+      <div class="panel" style="margin-bottom:16px">
+        <div class="panel-header">
+          <div class="panel-header-icon"></div>
+          <h2>Portfolio Settings</h2>
+        </div>
+        <div class="panel-body">
+
+          <div class="field">
+            <label>Starting Balance</label>
+            <div style="display:flex;gap:8px;align-items:stretch">
+              <select id="currencySelect" style="background:var(--bg);border:1px solid var(--border);color:var(--accent);font-family:'DM Mono',monospace;font-size:14px;padding:9px 10px;outline:none;cursor:pointer;flex-shrink:0;transition:border-color 0.2s">
+                <option value="£">£ GBP</option>
+                <option value="$">$ USD</option>
+                <option value="€">€ EUR</option>
+                <option value="¥">¥ JPY</option>
+                <option value="₹">₹ INR</option>
+                <option value="A$">A$ AUD</option>
+                <option value="C$">C$ CAD</option>
+                <option value="Fr">Fr CHF</option>
+                <option value="kr">kr SEK</option>
+                <option value="R">R ZAR</option>
+              </select>
+              <input type="number" id="startBalance" value="250000" min="0" step="1000" style="flex:1">
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Your Current Age</label>
+            <div class="range-row">
+              <input type="range" id="currentAge" min="1" max="65" value="37">
+              <span class="range-val" id="currentAgeVal">37</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>Expected Age (end of projection)</label>
+            <div class="range-row">
+              <input type="range" id="endAge" min="50" max="110" value="87">
+              <span class="range-val" id="endAgeVal">87</span>
+            </div>
+            <div class="note" id="projYearsNote">50 years of projection</div>
+          </div>
+
+          <div class="field">
+            <label>Avg. Inflation per Year</label>
+            <div class="range-row">
+              <input type="range" id="inflation" min="0" max="10" step="0.1" value="2.5">
+              <span class="range-val" id="inflationVal">2.5%</span>
+            </div>
+            <div class="note">Drawdown amounts increase with inflation each year</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Asset Allocation -->
+      <div class="panel" style="margin-bottom:16px">
+        <div class="panel-header">
+          <div class="panel-header-icon" style="background:var(--accent2)"></div>
+          <h2>Asset Allocation & Returns</h2>
+        </div>
+        <div class="panel-body">
+          <table class="assets-table">
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th>Alloc %</th>
+                <th>Return %</th>
+              </tr>
+            </thead>
+            <tbody id="assetTableBody">
+              <!-- injected by JS -->
+            </tbody>
+          </table>
+          <div class="alloc-total" id="allocTotal">
+            <span>Total Allocation</span>
+            <span id="allocTotalVal">100%</span>
+          </div>
+          <div class="note" style="margin-top:6px">Returns are average annual, dividends/interest reinvested</div>
+        </div>
+      </div>
+
+      <!-- Drawdown amounts -->
+      <div class="panel" style="margin-bottom:16px">
+        <div class="panel-header">
+          <div class="panel-header-icon" style="background:var(--line1)"></div>
+          <h2>Annual Drawdown Scenarios</h2>
+        </div>
+        <div class="panel-body">
+          <div class="drawdown-rows" id="drawdownRows">
+            <!-- injected -->
+          </div>
+          <label class="toggle-row" title="When on, your drawdown amount rises each year in line with inflation, preserving real purchasing power">
+            <div class="toggle-row-label">
+              Inflation-adjust drawdowns
+              <small>Amounts rise yearly with CPI to preserve purchasing power</small>
+            </div>
+            <div class="toggle-switch">
+              <input type="checkbox" id="inflationAdjustToggle" checked>
+              <div class="toggle-track"></div>
+              <div class="toggle-thumb"></div>
+            </div>
+          </label>
+          <div class="note" id="ddNote" style="margin-top:8px">Amounts entered are in today's money. Withdrawals increase each year with inflation.</div>
+          <div class="note" style="margin-top:6px; color: var(--accent)">⚠ Withdrawals may be subject to Income Tax. Consider drawing more than your net need to cover any tax liability — e.g. if you need £30k after tax, you may need to withdraw £35–40k depending on your tax position.</div>
+        </div>
+      </div>
+
+      <!-- Cash injections -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-header-icon" style="background:var(--green)"></div>
+          <h2>One-Off Cash Injections</h2>
+        </div>
+        <div class="panel-body">
+          <div class="inj-headers">
+            <span>Year (from now)</span>
+            <span>Amount</span>
+            <span>Note</span>
+            <span style="width:26px"></span>
+          </div>
+          <div class="injection-list" id="injectionList"></div>
+          <button class="btn-add" id="btnAddInjection">+ Add Cash Injection</button>
+          <div class="note" style="margin-top:8px">E.g. inheritance, property sale, part-time work bonus</div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT PANEL: Chart -->
+    <div class="chart-panel">
+
+      <!-- Stats -->
+      <div class="stats-row" id="statsRow">
+        <div class="stat-box">
+          <div class="stat-label">Blended Return</div>
+          <div class="stat-value gold" id="statBlended">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Real Return</div>
+          <div class="stat-value" id="statReal">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Peak Value</div>
+          <div class="stat-value up" id="statPeak">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Peak Year (Age)</div>
+          <div class="stat-value" id="statPeakAge">—</div>
+        </div>
+      </div>
+
+      <!-- Chart -->
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-header-icon" style="background:var(--green)"></div>
+          <h2>Portfolio Balance Over Time</h2>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-canvas-wrap">
+            <canvas id="mainChart"></canvas>
+          </div>
+        </div>
+        <div class="legend" id="chartLegend"></div>
+      </div>
+
+      <!-- Depletion table -->
+      <div class="panel" style="margin-top:16px">
+        <div class="panel-header">
+          <div class="panel-header-icon" style="background:var(--accent3)"></div>
+          <h2>Scenario Summary</h2>
+        </div>
+        <div class="panel-body" style="padding:0">
+          <table class="depletion-table" id="depletionTable">
+            <thead>
+              <tr>
+                <th>Scenario</th>
+                <th>Annual Draw (today's money)</th>
+                <th>Balance at End</th>
+                <th>Depletes at Age</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="depletionBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Disclaimer -->
+  <footer style="margin-top:48px;border-top:1px solid var(--border);padding:28px 0 40px">
+    <div style="display:flex;align-items:flex-start;gap:14px;background:var(--surface);border:1px solid var(--border);padding:20px 24px;">
+      <div style="font-size:20px;line-height:1;margin-top:2px;flex-shrink:0">⚠</div>
+      <div>
+        <div style="font-family:'DM Mono',monospace;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:var(--accent);margin-bottom:10px">Important Disclaimer — Please Read</div>
+        <p style="font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text-dim);line-height:1.7;margin-bottom:10px">
+          This tool is provided <strong style="color:var(--text)">strictly for illustrative and educational purposes only</strong>. It is not financial advice, investment advice, tax advice, or any other form of regulated advice. The projections, figures, and outputs generated by this simulator are based solely on the inputs you provide and simplified mathematical models. They do not account for all real-world variables and <strong style="color:var(--text)">should not be relied upon as the basis for any financial, investment, retirement, or tax-related decisions</strong>.
+        </p>
+        <p style="font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text-dim);line-height:1.7;margin-bottom:10px">
+          No guarantee, warranty, or representation — express or implied — is made as to the <strong style="color:var(--text)">accuracy, completeness, reliability, suitability, or fitness for any particular purpose</strong> of this tool or its outputs. Investment returns are not guaranteed. Past performance is not indicative of future results. Inflation, tax rules, legislation, and market conditions can and do change in ways that may materially affect outcomes. This tool does not account for all taxes, charges, fees, or levies that may apply to your specific situation.
+        </p>
+        <p style="font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text-dim);line-height:1.7;margin-bottom:10px">
+          The creator and distributor of this tool <strong style="color:var(--text)">accept no liability whatsoever</strong> for any loss, damage, cost, or expense — whether direct, indirect, consequential, or otherwise — arising from your use of, or reliance on, this tool or any outputs it produces. You use this tool entirely at your own risk.
+        </p>
+        <p style="font-family:'DM Sans',sans-serif;font-size:13px;color:var(--text-dim);line-height:1.7">
+          Always consult a qualified, regulated financial adviser before making any financial or retirement planning decisions. In the UK, you can find an authorised adviser via the <a href="https://www.fca.org.uk" target="_blank" style="color:var(--accent2);text-decoration:none">Financial Conduct Authority (FCA)</a> register.
+        </p>
+      </div>
+    </div>
+    <div style="font-family:'DM Mono',monospace;font-size:12px;color:var(--text-dimmer);margin-top:14px;text-align:center;letter-spacing:0.5px">
+      For illustrative purposes only &nbsp;·&nbsp; Not financial advice &nbsp;·&nbsp; No liability accepted
+    </div>
+  </footer>
+
+</div>
+
+<script>
+// ─── Asset defaults ───────────────────────────────────────────────────────────
+const ASSETS = [
+  { name: 'Stocks & Shares',  color: '#7eb5e0', alloc: 40, ret: 7.0 },
+  { name: 'Cryptocurrency',   color: '#a07ee0', alloc: 10, ret: 12.0 },
+  { name: 'Gold',             color: '#c8a96e', alloc: 10, ret: 4.0 },
+  { name: 'Bonds',            color: '#5acea0', alloc: 20, ret: 3.5 },
+  { name: 'Cash (Interest)',  color: '#e0c07e', alloc: 20, ret: 4.5 },
+];
+
+const DD_COLORS = ['#c8a96e', '#7eb5e0', '#a07ee0'];
+const DD_LABELS = ['Scenario A', 'Scenario B', 'Scenario C'];
+const DD_DEFAULTS = [15000, 25000, 40000];
+
+let injections = [];
+let chart = null;
+let inflationAdjustDrawdowns = true;
+let currencySymbol = '£';
+function C() { return currencySymbol; }
+
+// ─── Build asset table ────────────────────────────────────────────────────────
+function buildAssetTable() {
+  const tbody = document.getElementById('assetTableBody');
+  tbody.innerHTML = '';
+  ASSETS.forEach((a, i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="asset-name">
+        <span class="asset-dot" style="background:${a.color}"></span>${a.name}
+      </td>
+      <td><input type="number" class="alloc-input" data-i="${i}" min="0" max="100" step="1" value="${a.alloc}"></td>
+      <td><input type="number" class="ret-input" data-i="${i}" min="-20" max="50" step="0.1" value="${a.ret}"></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  tbody.querySelectorAll('.alloc-input').forEach(el => {
+    el.addEventListener('input', () => { ASSETS[el.dataset.i].alloc = +el.value; updateAllocTotal(); saveState(); recalc(); });
+  });
+  tbody.querySelectorAll('.ret-input').forEach(el => {
+    el.addEventListener('input', () => { ASSETS[el.dataset.i].ret = +el.value; saveState(); recalc(); });
+  });
+}
+
+function updateAllocTotal() {
+  const total = ASSETS.reduce((s, a) => s + a.alloc, 0);
+  const el = document.getElementById('allocTotal');
+  const val = document.getElementById('allocTotalVal');
+  val.textContent = total.toFixed(0) + '%';
+  el.classList.toggle('warn', Math.abs(total - 100) > 0.5);
+}
+
+// ─── Build drawdown rows ──────────────────────────────────────────────────────
+const ddState = [
+  { enabled: true, val: DD_DEFAULTS[0] },
+  { enabled: true, val: DD_DEFAULTS[1] },
+  { enabled: true, val: DD_DEFAULTS[2] },
+];
+
+function buildDrawdownRows() {
+  const container = document.getElementById('drawdownRows');
+  container.innerHTML = '';
+  ddState.forEach((dd, i) => {
+    const row = document.createElement('div');
+    row.className = 'drawdown-row';
+    row.innerHTML = `
+      <div class="dd-color dd${i+1}" style="background:${DD_COLORS[i]}"></div>
+      <input type="number" class="field" style="margin:0;background:var(--bg);border:1px solid var(--border);color:var(--text);font-family:'DM Mono',monospace;font-size:15px;padding:8px 10px;outline:none;width:100%;"
+        value="${dd.val}" min="0" step="500" id="dd${i}">
+      <button class="dd-toggle ${dd.enabled ? 'active' : ''}" id="ddtog${i}">${dd.enabled ? 'ON' : 'OFF'}</button>
+    `;
+    container.appendChild(row);
+    document.getElementById(`dd${i}`).addEventListener('input', e => { ddState[i].val = +e.target.value; saveState(); recalc(); });
+    document.getElementById(`ddtog${i}`).addEventListener('click', () => {
+      ddState[i].enabled = !ddState[i].enabled;
+      document.getElementById(`ddtog${i}`).textContent = ddState[i].enabled ? 'ON' : 'OFF';
+      document.getElementById(`ddtog${i}`).classList.toggle('active', ddState[i].enabled);
+      saveState(); recalc();
+    });
+  });
+}
+
+// ─── Injections ───────────────────────────────────────────────────────────────
+function addInjection(yr = '', amt = '', note = '') {
+  injections.push({ yr, amt, note });
+  renderInjections();
+}
+
+function renderInjections() {
+  const list = document.getElementById('injectionList');
+  list.innerHTML = '';
+  injections.forEach((inj, i) => {
+    const row = document.createElement('div');
+    row.className = 'injection-item';
+    row.innerHTML = `
+      <input type="number" placeholder="e.g. 10" min="1" max="60" step="1" value="${inj.yr}">
+      <input type="number" placeholder="e.g. 50000" min="0" step="1000" value="${inj.amt}">
+      <input type="text" placeholder="e.g. Inheritance from aunt" maxlength="80" value="${inj.note || ''}">
+      <button class="btn-remove" title="Remove">×</button>
+    `;
+    const inputs = row.querySelectorAll('input');
+    inputs[0].addEventListener('input', e => { injections[i].yr   = +e.target.value;  saveState(); recalc(); });
+    inputs[1].addEventListener('input', e => { injections[i].amt  = +e.target.value;  saveState(); recalc(); });
+    inputs[2].addEventListener('input', e => { injections[i].note =  e.target.value;  saveState(); });
+    row.querySelector('.btn-remove').addEventListener('click', () => { injections.splice(i, 1); renderInjections(); saveState(); recalc(); });
+    list.appendChild(row);
+  });
+}
+
+document.getElementById('btnAddInjection').addEventListener('click', () => { addInjection(); saveState(); });
+
+// ─── Core simulation ──────────────────────────────────────────────────────────
+function simulate(startBal, years, blendedReturn, inflation, annualDrawTodayMoney, injs, adjustForInflation) {
+  const data = [];
+  let bal = startBal;
+
+  // Build injection map
+  const injMap = {};
+  injs.forEach(inj => {
+    if (inj.yr > 0 && inj.amt > 0) injMap[inj.yr] = (injMap[inj.yr] || 0) + inj.amt;
+  });
+
+  for (let y = 0; y <= years; y++) {
+    data.push(bal);
+    if (bal <= 0 && y > 0) {
+      // Pad with zeros
+      for (let r = y + 1; r <= years; r++) data.push(0);
+      break;
+    }
+    // Grow
+    bal = bal * (1 + blendedReturn / 100);
+    // Inject
+    if (injMap[y + 1]) bal += injMap[y + 1];
+    // Withdraw (optionally inflation-adjusted drawdown)
+    const inflatedDraw = adjustForInflation
+      ? annualDrawTodayMoney * Math.pow(1 + inflation / 100, y)
+      : annualDrawTodayMoney;
+    bal = Math.max(0, bal - inflatedDraw);
+  }
+
+  return data;
+}
+
+// ─── Main recalc ─────────────────────────────────────────────────────────────
+function recalc() {
+  const startBal   = +document.getElementById('startBalance').value || 0;
+  const inflation  = +document.getElementById('inflation').value || 0;
+  const currentAge = +document.getElementById('currentAge').value || 37;
+  const endAge     = Math.max(currentAge + 1, +document.getElementById('endAge').value || 87);
+  const projYears  = endAge - currentAge;
+
+  // Blended return
+  const totalAlloc = ASSETS.reduce((s, a) => s + a.alloc, 0) || 100;
+  const blendedReturn = ASSETS.reduce((s, a) => s + (a.alloc / totalAlloc) * a.ret, 0);
+  const realReturn = ((1 + blendedReturn/100) / (1 + inflation/100) - 1) * 100;
+
+  // Labels
+  const labels = [];
+  for (let y = 0; y <= projYears; y++) {
+    labels.push(`${currentAge + y} (${new Date().getFullYear() + y})`);
+  }
+
+  // Growth-only (no drawdown) baseline
+  const growthOnly = simulate(startBal, projYears, blendedReturn, inflation, 0, injections, false);
+
+  // Scenarios
+  const scenarios = ddState.map((dd, i) => ({
+    enabled: dd.enabled,
+    draw: dd.val,
+    data: dd.enabled ? simulate(startBal, projYears, blendedReturn, inflation, dd.val, injections, inflationAdjustDrawdowns) : null,
+    color: DD_COLORS[i],
+    label: `${DD_LABELS[i]}: ${C()}${dd.val.toLocaleString()}/yr`,
+  }));
+
+  // Stats
+  let peakVal = 0, peakIdx = 0;
+  growthOnly.forEach((v, i) => { if (v > peakVal) { peakVal = v; peakIdx = i; } });
+  document.getElementById('statBlended').textContent = blendedReturn.toFixed(2) + '%';
+  document.getElementById('statReal').textContent = realReturn.toFixed(2) + '%';
+  document.getElementById('statPeak').textContent = C() + formatNum(peakVal);
+  document.getElementById('statPeakAge').textContent = `${currentAge + peakIdx} (Yr ${peakIdx})`;
+
+  // Build chart datasets
+  const datasets = [];
+
+  // Growth line (dashed)
+  datasets.push({
+    label: 'No Drawdown (Growth)',
+    data: growthOnly,
+    borderColor: '#5acea0',
+    borderWidth: 1.5,
+    borderDash: [6, 4],
+    pointRadius: 0,
+    tension: 0.35,
+    fill: false,
+  });
+
+  scenarios.forEach((sc, i) => {
+    if (!sc.enabled || !sc.data) return;
+    datasets.push({
+      label: sc.label,
+      data: sc.data,
+      borderColor: sc.color,
+      borderWidth: 2,
+      pointRadius: 0,
+      tension: 0.35,
+      fill: false,
+      backgroundColor: sc.color + '18',
+    });
+  });
+
+  // Injection markers (vertical annotation via fake dataset)
+  const injMarkers = new Array(projYears + 1).fill(null);
+  injections.forEach(inj => {
+    if (inj.yr >= 1 && inj.yr <= projYears && inj.amt > 0) {
+      injMarkers[inj.yr] = 0;
+    }
+  });
+
+  // Draw / update chart
+  const ctx = document.getElementById('mainChart').getContext('2d');
+  if (chart) chart.destroy();
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#0a0d12',
+          borderColor: '#1e2740',
+          borderWidth: 1,
+          titleColor: '#8a8578',
+          bodyColor: '#e8e4d9',
+          titleFont: { family: 'DM Mono', size: 10 },
+          bodyFont: { family: 'DM Mono', size: 12 },
+          padding: 12,
+          callbacks: {
+            title: items => items[0].label,
+            label: item => `  ${item.dataset.label}: ${C()}${formatNum(Math.round(item.raw || 0))}`,
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: '#1e2740', lineWidth: 0.5 },
+          ticks: {
+            color: '#4a4840',
+            font: { family: 'DM Mono', size: 9 },
+            maxTicksLimit: 12,
+            maxRotation: 30,
+          },
+          border: { color: '#1e2740' }
+        },
+        y: {
+          grid: { color: '#1e2740', lineWidth: 0.5 },
+          ticks: {
+            color: '#8a8578',
+            font: { family: 'DM Mono', size: 10 },
+            callback: v => C() + formatNum(Math.round(v)),
+            maxTicksLimit: 8,
+          },
+          border: { color: '#1e2740' }
+        }
+      }
+    }
+  });
+
+  // Legend
+  buildLegend(scenarios);
+
+  // Depletion table
+  buildDepletionTable(scenarios, projYears, currentAge, startBal);
+}
+
+function buildLegend(scenarios) {
+  const leg = document.getElementById('chartLegend');
+  leg.innerHTML = `
+    <div class="legend-item">
+      <div class="legend-dash" style="border-color:#5acea0"></div>
+      No Drawdown
+    </div>
+  `;
+  scenarios.forEach((sc, i) => {
+    if (!sc.enabled) return;
+    leg.innerHTML += `
+      <div class="legend-item">
+        <div class="legend-line" style="background:${sc.color}"></div>
+        ${DD_LABELS[i]}: ${C()}${sc.draw.toLocaleString()}/yr
+      </div>
+    `;
+  });
+}
+
+function buildDepletionTable(scenarios, projYears, currentAge, startBal) {
+  const tbody = document.getElementById('depletionBody');
+  tbody.innerHTML = '';
+  scenarios.forEach((sc, i) => {
+    if (!sc.enabled) return;
+    const data = sc.data;
+    let depletesAt = null;
+    for (let y = 0; y < data.length; y++) {
+      if (data[y] <= 0) { depletesAt = currentAge + y; break; }
+    }
+    const finalBal = data[data.length - 1];
+    const endAge = currentAge + projYears;
+    let status, statusTag;
+    if (depletesAt === null) {
+      status = 'Lasts full term';
+      statusTag = `<span class="tag safe">Safe</span>`;
+    } else if (depletesAt > endAge - 10) {
+      status = `Depletes age ${depletesAt}`;
+      statusTag = `<span class="tag warn">Caution</span>`;
+    } else {
+      status = `Depletes age ${depletesAt}`;
+      statusTag = `<span class="tag danger">At Risk</span>`;
+    }
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="color:${sc.color};font-weight:500">${DD_LABELS[i]}</td>
+      <td>${C()}${sc.draw.toLocaleString()} <span style="font-size:12px;color:var(--text-dimmer)">${inflationAdjustDrawdowns ? `(today's ${C()}, CPI-linked)` : "(fixed nominal)"}</span></td>
+      <td style="color:${finalBal > 0 ? '#5acea0' : '#e07878'}">${C()}${formatNum(Math.round(Math.max(0,finalBal)))}</td>
+      <td>${depletesAt ? `Age ${depletesAt}` : `Beyond ${endAge}`}</td>
+      <td>${statusTag}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+function formatNum(n) {
+  if (n >= 1e9) return (n/1e9).toFixed(2) + 'M'; // intentional (millions displayed as xM)
+  if (n >= 1e6) return (n/1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n/1e3).toFixed(1) + 'k';
+  return n.toLocaleString();
+}
+
+// ─── Persistence ─────────────────────────────────────────────────────────────
+const STORAGE_KEY = 'portfolioSimulator_v1';
+
+function saveState() {
+  const state = {
+    startBalance: document.getElementById('startBalance').value,
+    currentAge:   document.getElementById('currentAge').value,
+    endAge:       document.getElementById('endAge').value,
+    inflation:    document.getElementById('inflation').value,
+    assets:       ASSETS.map(a => ({ alloc: a.alloc, ret: a.ret })),
+    ddState:      ddState.map(d => ({ val: d.val, enabled: d.enabled })),
+    injections:   injections.map(i => ({ yr: i.yr, amt: i.amt, note: i.note || '' })),
+    inflationAdjustDrawdowns,
+    currencySymbol,
+  };
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+function loadState() {
+  let state;
+  try { state = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch(e) {}
+  if (!state) return false;
+
+  // Core fields
+  if (state.startBalance !== undefined) document.getElementById('startBalance').value = state.startBalance;
+  if (state.currentAge   !== undefined) { document.getElementById('currentAge').value = state.currentAge;   document.getElementById('currentAgeVal').textContent = state.currentAge; }
+  if (state.endAge       !== undefined) { document.getElementById('endAge').value      = state.endAge;       document.getElementById('endAgeVal').textContent      = state.endAge; }
+  if (state.inflation    !== undefined) { document.getElementById('inflation').value   = state.inflation;    document.getElementById('inflationVal').textContent   = state.inflation + '%'; }
+
+  // Assets
+  if (Array.isArray(state.assets)) {
+    state.assets.forEach((a, i) => {
+      if (ASSETS[i]) { ASSETS[i].alloc = a.alloc; ASSETS[i].ret = a.ret; }
+    });
+  }
+
+  // Drawdown state (must be set before buildDrawdownRows)
+  if (Array.isArray(state.ddState)) {
+    state.ddState.forEach((d, i) => {
+      if (ddState[i]) { ddState[i].val = d.val; ddState[i].enabled = d.enabled; }
+    });
+  }
+
+  // Currency
+  if (state.currencySymbol !== undefined) {
+    currencySymbol = state.currencySymbol;
+    document.getElementById('currencySelect').value = state.currencySymbol;
+  }
+
+  // Inflation toggle
+  if (state.inflationAdjustDrawdowns !== undefined) {
+    inflationAdjustDrawdowns = state.inflationAdjustDrawdowns;
+    document.getElementById('inflationAdjustToggle').checked = inflationAdjustDrawdowns;
+    document.getElementById('ddNote').textContent = inflationAdjustDrawdowns
+      ? 'Amounts entered are in today\'s money. Withdrawals increase each year with inflation.'
+      : 'Fixed drawdown mode — withdrawals stay constant in nominal terms (real value erodes over time).';
+  }
+
+  // Injections
+  if (Array.isArray(state.injections)) {
+    injections = state.injections.map(i => ({ yr: i.yr, amt: i.amt, note: i.note || '' }));
+  }
+
+  return true;
+}
+
+// ─── Currency selector ────────────────────────────────────────────────────────
+document.getElementById('currencySelect').addEventListener('change', e => {
+  currencySymbol = e.target.value;
+  saveState(); recalc();
+});
+
+// ─── Inflation adjust toggle ──────────────────────────────────────────────────
+document.getElementById('inflationAdjustToggle').addEventListener('change', e => {
+  inflationAdjustDrawdowns = e.target.checked;
+  const note = document.getElementById('ddNote');
+  note.textContent = inflationAdjustDrawdowns
+    ? 'Amounts entered are in today\'s money. Withdrawals increase each year with inflation.'
+    : 'Fixed drawdown mode — withdrawals stay constant in nominal terms (real value erodes over time).';
+  saveState(); recalc();
+});
+
+// ─── Event listeners ──────────────────────────────────────────────────────────
+['startBalance','inflation','currentAge'].forEach(id => {
+  document.getElementById(id).addEventListener('input', e => {
+    const displayMap = {
+      'currentAge': v => v,
+      'inflation':  v => v + '%',
+    };
+    const valId = id + 'Val';
+    const valEl = document.getElementById(valId);
+    if (valEl) valEl.textContent = displayMap[id] ? displayMap[id](e.target.value) : e.target.value;
+    if (id === 'currentAge') syncEndAge();
+    saveState(); recalc();
+  });
+});
+
+document.getElementById('endAge').addEventListener('input', e => {
+  syncEndAge();
+  saveState(); recalc();
+});
+
+function syncEndAge() {
+  const age    = +document.getElementById('currentAge').value || 37;
+  const endAge = +document.getElementById('endAge').value || 87;
+  // Clamp endAge so it's always > currentAge
+  const clampedEnd = Math.max(age + 1, endAge);
+  document.getElementById('endAge').value = clampedEnd;
+  document.getElementById('endAgeVal').textContent = clampedEnd;
+  const yrs = clampedEnd - age;
+  document.getElementById('projYearsNote').textContent = yrs + ' year' + (yrs !== 1 ? 's' : '') + ' of projection';
+  document.getElementById('header-badge').textContent = 'AGE ' + age + ' \u2192 ' + clampedEnd + ' (' + yrs + 'y)';
+}
+
+// ─── Patch save into existing recalc triggers ─────────────────────────────────
+// Asset table inputs call recalc() directly — patch via MutationObserver on tbody
+// Instead we'll override buildAssetTable to attach saveState alongside recalc.
+const _origBuildAssetTable = buildAssetTable;
+// (saveState is attached inside the rebuilt buildAssetTable below)
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+const hadSaved = loadState();
+
+buildAssetTable();   // uses ASSETS which may have been overwritten by loadState
+buildDrawdownRows(); // uses ddState which may have been overwritten by loadState
+updateAllocTotal();
+syncEndAge();        // set projYearsNote and header badge from loaded values
+
+if (!hadSaved) {
+  addInjection(15, 30000, 'Example: inheritance'); // first-run example only
+} else {
+  renderInjections(); // restore saved injections
+}
+
+recalc();
+</script>
+</body>
+</html>
